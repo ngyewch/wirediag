@@ -65,13 +65,26 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	g, err = d2oracle.Set(g, nil, "direction", nil, new("right"))
-	if err != nil {
-		return err
-	}
-	g, err = d2oracle.Set(g, nil, "layout", nil, new("auto"))
-	if err != nil {
-		return err
+
+	if definition.Layout != nil {
+		if definition.Layout.Direction != "" {
+			g, err = d2oracle.Set(g, nil, "direction", nil, new(definition.Layout.Direction))
+			if err != nil {
+				return err
+			}
+		}
+		if len(definition.Layout.Grid) > 0 {
+			g, err = d2oracle.Set(g, nil, "layout", nil, new("grid"))
+			if err != nil {
+				return err
+			}
+			/*
+				g, err = d2oracle.Set(g, nil, "layout.map", nil, new("|\npreamp preamp\ncDAQ1Mod1 cDAQ1Mod2\n|"))
+				if err != nil {
+					return err
+				}
+			*/
+		}
 	}
 
 	for id, component := range definition.Components {

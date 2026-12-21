@@ -5,6 +5,7 @@ type Definition struct {
 	ComponentTypes map[string]ComponentType `json:"componentTypes"`
 	Cables         map[string]Cable         `json:"cables"`
 	Connections    []Connection             `json:"connections"`
+	Layout         *Layout                  `json:"layout"`
 }
 
 func (definition Definition) ComponentType(id string) *ComponentType {
@@ -62,4 +63,9 @@ type Connection struct {
 type PortSpec struct {
 	ComponentID string `json:"componentId"`
 	PortLabel   string `json:"portLabel"`
+}
+
+type Layout struct {
+	Direction string     `json:"direction"`
+	Grid      [][]string `json:"grid"`
 }
