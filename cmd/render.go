@@ -132,9 +132,12 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	for _, connection := range definition.Connections {
-		cable := definition.Cable(connection.Type)
-		if cable == nil {
-			return fmt.Errorf("unknown cable type: %s", connection.Type)
+		var cable *Cable
+		if connection.Type != "" {
+			cable = definition.Cable(connection.Type)
+			if cable == nil {
+				return fmt.Errorf("unknown cable type: %s", connection.Type)
+			}
 		}
 		sourceEndpointId, err := getEndpointId(connection.Source)
 		if err != nil {
@@ -148,9 +151,11 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 		if err != nil {
 			return err
 		}
-		g, err = d2oracle.Set(g, nil, connectionId+".label", nil, new(cable.Type))
-		if err != nil {
-			return err
+		if cable != nil {
+			g, err = d2oracle.Set(g, nil, connectionId+".label", nil, new(cable.Type))
+			if err != nil {
+				return err
+			}
 		}
 	}
 
