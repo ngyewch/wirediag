@@ -1,0 +1,26 @@
+version: 2
+project_name: wirediag
+before:
+  hooks:
+    - mise exec -- task generate
+    - go mod tidy
+builds:
+  - main: ./cmd
+    env:
+      - CGO_ENABLED=1
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.version={{ if index .Env "VERSION" }}{{ .Env.VERSION }}{{ else }}{{ .Version }}{{ end }}
+checksum:
+  name_template: 'checksums.txt'
+changelog:
+  disable: true
+release:
+  disable: false
