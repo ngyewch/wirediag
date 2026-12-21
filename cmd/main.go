@@ -11,6 +11,15 @@ import (
 var (
 	version string
 
+	inputFileArg = &cli.StringArg{
+		Name:      "input-file",
+		UsageText: "(input-file)",
+	}
+	outputFileArg = &cli.StringArg{
+		Name:      "output-file",
+		UsageText: "(output-file)",
+	}
+
 	app = &cli.Command{
 		Name:           "wirediag",
 		Usage:          "wirediag",
@@ -21,6 +30,10 @@ var (
 				Name:   "render",
 				Usage:  "render",
 				Action: doRender,
+				Arguments: []cli.Argument{
+					inputFileArg,
+					outputFileArg,
+				},
 			},
 		},
 	}

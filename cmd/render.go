@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image/png"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +18,7 @@ import (
 	"github.com/d2lang/d2/d2layouts/d2dagrelayout"
 	"github.com/d2lang/d2/d2lib"
 	"github.com/d2lang/d2/d2oracle"
+	"github.com/d2lang/d2/d2renderers/d2raster"
 	"github.com/d2lang/d2/d2renderers/d2svg"
 	"github.com/d2lang/d2/d2themes/d2themescatalog"
 	"github.com/d2lang/d2/lib/textmeasure"
@@ -23,7 +27,26 @@ import (
 )
 
 func doRender(ctx context.Context, cmd *cli.Command) error {
-	f, err := os.Open("diagram.wirediag.yml")
+	inputFile := cmd.StringArg(inputFileArg.Name)
+	outputFile := cmd.StringArg(outputFileArg.Name)
+
+	if inputFile == "" {
+		return fmt.Errorf("%s not specified", inputFileArg.Name)
+	}
+	if outputFile == "" {
+		ext := filepath.Ext(inputFile)
+		outputFile = strings.TrimSuffix(inputFile, ext) + ".svg"
+	}
+	outputExt := filepath.Ext(outputFile)
+	switch outputExt {
+	case ".d2":
+	case ".png":
+	case ".svg":
+	default:
+		return fmt.Errorf("unsupported output extension: %s", outputExt)
+	}
+
+	f, err := os.Open(inputFile)
 	if err != nil {
 		return err
 	}
@@ -132,11 +155,6 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	d2Source := d2format.Format(g.AST)
-	fmt.Println(d2Source)
-	err = os.WriteFile("output.d2", []byte(d2Source), 0644)
-	if err != nil {
-		return err
-	}
 
 	ruler, err := textmeasure.NewRuler()
 	if err != nil {
@@ -149,13 +167,37 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 		LayoutResolver: layoutResolver,
 		Ruler:          ruler,
 	})
-	svgBytes, err := d2svg.Render(diagram, &d2svg.RenderOpts{
-		ThemeID: &d2themescatalog.NeutralDefault.ID,
-	})
+
+	outputBytes, err := func() ([]byte, error) {
+		switch outputExt {
+		case ".d2":
+			return []byte(d2Source), nil
+		case ".png":
+			img, err := d2raster.Render(ctx, diagram, &d2raster.RenderOpts{
+				ThemeID: &d2themescatalog.NeutralDefault.ID,
+			})
+			if err != nil {
+				return nil, err
+			}
+			buf := bytes.NewBuffer(nil)
+			err = png.Encode(buf, img)
+			if err != nil {
+				return nil, err
+			}
+			return buf.Bytes(), nil
+		case ".svg":
+			return d2svg.Render(diagram, &d2svg.RenderOpts{
+				ThemeID: &d2themescatalog.NeutralDefault.ID,
+			})
+		default:
+			return nil, fmt.Errorf("unsupported output extension: %s", outputExt)
+		}
+	}()
 	if err != nil {
 		return err
 	}
-	err = os.WriteFile("output.svg", svgBytes, 0644)
+
+	err = os.WriteFile(outputFile, outputBytes, 0644)
 	if err != nil {
 		return err
 	}
