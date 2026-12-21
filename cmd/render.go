@@ -12,12 +12,9 @@ import (
 	"strings"
 	"uuid"
 
-	"github.com/d2lang/d2/d2compiler"
-	"github.com/d2lang/d2/d2format"
 	"github.com/d2lang/d2/d2graph"
 	"github.com/d2lang/d2/d2layouts/d2dagrelayout"
 	"github.com/d2lang/d2/d2lib"
-	"github.com/d2lang/d2/d2oracle"
 	"github.com/d2lang/d2/d2renderers/d2raster"
 	"github.com/d2lang/d2/d2renderers/d2svg"
 	"github.com/d2lang/d2/d2themes/d2themescatalog"
@@ -61,59 +58,38 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	g, _, err := d2compiler.Compile("main.d2", strings.NewReader(""), nil)
-	if err != nil {
-		return err
-	}
+	var sb strings.Builder
 
 	if definition.Layout != nil {
 		if definition.Layout.Direction != "" {
-			g, err = d2oracle.Set(g, nil, "direction", nil, new(definition.Layout.Direction))
-			if err != nil {
-				return err
-			}
+			sb.WriteString(fmt.Sprintf("direction: %s\n", definition.Layout.Direction))
 		}
 		if len(definition.Layout.Grid) > 0 {
-			g, err = d2oracle.Set(g, nil, "layout", nil, new("grid"))
-			if err != nil {
-				return err
+			sb.WriteString("layout: grid {\n")
+			sb.WriteString("  map: |\n")
+			for _, row := range definition.Layout.Grid {
+				sb.WriteString(fmt.Sprintf("    %s\n", strings.Join(row, " ")))
 			}
-			/*
-				g, err = d2oracle.Set(g, nil, "layout.map", nil, new("|\npreamp preamp\ncDAQ1Mod1 cDAQ1Mod2\n|"))
-				if err != nil {
-					return err
-				}
-			*/
+			sb.WriteString("  |\n")
+			sb.WriteString("}\n")
 		}
 	}
 
-	for id, component := range definition.Components {
-		componentId := strconv.Quote(id)
-		g, _, err = d2oracle.Create(g, nil, componentId)
-		if err != nil {
-			return err
-		}
-		if component.Label != "" {
-			g, err = d2oracle.Set(g, nil, componentId+".label", nil, new(component.Label))
-			if err != nil {
-				return err
-			}
-		}
+	for componentId, component := range definition.Components {
 		componentType := definition.ComponentType(component.Type)
 		if componentType == nil {
 			return fmt.Errorf("unknown component type: %s", component.Type)
 		}
-		for _, portLabel := range componentType.PortLabels {
-			portId := strings.Join([]string{componentId, strconv.Quote(portLabel)}, ".")
-			g, _, err = d2oracle.Create(g, nil, portId)
-			if err != nil {
-				return err
-			}
-			g, err = d2oracle.Set(g, nil, portId+".shape", nil, new("port"))
-			if err != nil {
-				return err
-			}
+
+		if component.Label != "" {
+			sb.WriteString(fmt.Sprintf("%q: %q {\n", componentId, component.Label))
+		} else {
+			sb.WriteString(fmt.Sprintf("%q {\n", componentId))
 		}
+		for _, portLabel := range componentType.PortLabels {
+			sb.WriteString(fmt.Sprintf("  %q: {shape: port}\n", portLabel))
+		}
+		sb.WriteString("}\n")
 	}
 
 	getEndpointId := func(portSpec *PortSpec) (string, error) {
@@ -131,17 +107,11 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 			}
 			return strings.Join([]string{strconv.Quote(portSpec.ComponentID), strconv.Quote(portSpec.PortLabel)}, "."), nil
 		}
+
 		uid := uuid.NewV4()
-		endPointId := strconv.Quote("unknown-" + uid.String())
-		g, _, err = d2oracle.Create(g, nil, endPointId)
-		if err != nil {
-			return "", err
-		}
-		g, err = d2oracle.Set(g, nil, endPointId+".label", nil, new("?"))
-		if err != nil {
-			return "", err
-		}
-		return endPointId, nil
+		endPointId := "unknown-" + uid.String()
+		sb.WriteString(fmt.Sprintf("%q: ?\n", endPointId))
+		return strconv.Quote(endPointId), nil
 	}
 
 	for _, connection := range definition.Connections {
@@ -160,19 +130,14 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 		if err != nil {
 			return err
 		}
-		g, connectionId, err := d2oracle.Create(g, nil, fmt.Sprintf("%s -- %s", sourceEndpointId, targetEndpointId))
-		if err != nil {
-			return err
-		}
 		if cable != nil {
-			g, err = d2oracle.Set(g, nil, connectionId+".label", nil, new(cable.Type))
-			if err != nil {
-				return err
-			}
+			sb.WriteString(fmt.Sprintf("%s -- %s: %q\n", sourceEndpointId, targetEndpointId, connection.Type))
+		} else {
+			sb.WriteString(fmt.Sprintf("%s -- %s\n", sourceEndpointId, targetEndpointId))
 		}
 	}
 
-	d2Source := d2format.Format(g.AST)
+	d2Source := sb.String()
 
 	ruler, err := textmeasure.NewRuler()
 	if err != nil {
