@@ -17,8 +17,6 @@ tasks:
     cmds:
       - dist/wirediag serve
 
-  generate:
-
   dependencyUpdates:
     desc: Show dependency updates
     aliases: [ outdated ]

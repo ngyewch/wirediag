@@ -2,7 +2,7 @@ version: 2
 project_name: wirediag
 before:
   hooks:
-    - mise exec -- task generate
+    - go generate ./...
     - go mod tidy
 builds:
   - main: ./cmd
