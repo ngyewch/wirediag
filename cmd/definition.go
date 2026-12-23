@@ -33,7 +33,7 @@ func (definition Definition) Cable(id string) *Cable {
 }
 
 type ComponentType struct {
-	Type         string   `json:"type"`
+	Summary      string   `json:"summary"`
 	PortLabels   []string `json:"portLabels"`
 	Manufacturer string   `json:"manufacturer"`
 	Model        string   `json:"model"`
