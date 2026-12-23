@@ -78,9 +78,8 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 	for componentId, component := range definition.Components {
 		componentType := definition.ComponentType(component.Type)
 		if componentType == nil {
-			return fmt.Errorf("unknown component type: %s", component.Type)
+			return fmt.Errorf("unknown component type: %s (component ID: %s)", component.Type, componentId)
 		}
-
 		if component.Label != "" {
 			sb.WriteString(fmt.Sprintf("%q: %q {\n", componentId, component.Label))
 		} else {
@@ -96,14 +95,14 @@ func doRender(ctx context.Context, cmd *cli.Command) error {
 		if portSpec != nil {
 			component := definition.Component(portSpec.ComponentID)
 			if component == nil {
-				return "", fmt.Errorf("unknown component: %s", portSpec.ComponentID)
+				return "", fmt.Errorf("unknown component ID: %s", portSpec.ComponentID)
 			}
 			componentType := definition.ComponentType(component.Type)
 			if componentType == nil {
-				return "", fmt.Errorf("unknown component type: %s", component.Type)
+				return "", fmt.Errorf("unknown component type: %s (component ID: %s)", component.Type, portSpec.ComponentID)
 			}
 			if !slices.Contains(componentType.PortLabels, portSpec.PortLabel) {
-				return "", fmt.Errorf("unknown port label: %s", portSpec.PortLabel)
+				return "", fmt.Errorf("unknown port label: %s (component ID: %s, component type: %s)", portSpec.PortLabel, portSpec.ComponentID, component.Type)
 			}
 			return strings.Join([]string{strconv.Quote(portSpec.ComponentID), strconv.Quote(portSpec.PortLabel)}, "."), nil
 		}
